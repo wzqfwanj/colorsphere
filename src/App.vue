@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import ColorSphere from "./components/ColorSphere.vue";
 import StatsPanel from "./components/StatsPanel.vue";
 
@@ -54,7 +54,7 @@ async function loadFile(file) {
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close?.();
     source.value = { width, height, data: ctx.getImageData(0, 0, width, height).data };
-    imageName.value = file.name;
+    imageName.value = file.name || "粘贴的图片";
     sample();
   } catch {
     error.value = "图片读取失败，换一张试试";
@@ -95,6 +95,20 @@ function onDrop(event) {
   if (file) loadFile(file);
 }
 
+function onPaste(event) {
+  const list = event.clipboardData?.items;
+  if (!list) return;
+  for (let i = 0; i < list.length; i += 1) {
+    const item = list[i];
+    if (item.kind !== "file" || !item.type.startsWith("image/")) continue;
+    const file = item.getAsFile();
+    if (!file) continue;
+    event.preventDefault();
+    loadFile(file);
+    return;
+  }
+}
+
 function setView(name) {
   const presets = {
     free: { yaw: 0.62, pitch: 0.34, zoom: 1 },
@@ -104,6 +118,9 @@ function setView(name) {
   };
   view.value = presets[name] ?? presets.free;
 }
+
+onMounted(() => window.addEventListener("paste", onPaste));
+onUnmounted(() => window.removeEventListener("paste", onPaste));
 </script>
 
 <template>
@@ -119,7 +136,7 @@ function setView(name) {
           选择图片
           <input type="file" accept="image/*" @change="onFileChange" />
         </label>
-        <span class="hint">或把图片拖进下方球体区域</span>
+        <span class="hint">或把图片拖进下方球体区域，也可以直接粘贴（Ctrl+V）</span>
         <span class="spacer"></span>
         <label class="count">
           取样
@@ -137,7 +154,7 @@ function setView(name) {
         @drop.prevent="onDrop"
       >
         <ColorSphere :points="points" :view="view" @update:view="view = $event" />
-        <p v-if="!points.length" class="empty">选择或拖入一张图片开始</p>
+        <p v-if="!points.length" class="empty">选择、拖入或粘贴（Ctrl+V）一张图片开始</p>
       </div>
 
       <div class="view-row">
